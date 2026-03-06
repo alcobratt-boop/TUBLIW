@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>تطبيق فاتورة صيانة</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Cairo', sans-serif;
+            background: #f0f4f8;
+            margin: 0;
+            padding: 0;
+        }
+        .invoice-container {
+            width: 100%;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            border: 2px solid #000;
+            background-color: #fff;
+            border-radius: 8px;
+        }
+        .invoice-header {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+        .invoice-details {
+            margin-top: 20px;
+        }
+        .invoice-details table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        .invoice-details table th,
+        .invoice-details table td {
+            padding: 8px;
+            text-align: right;
+            border: 1px solid #000;
+        }
+        .invoice-footer {
+            margin-top: 20px;
+            text-align: center;
+        }
+        .total-row {
+            font-weight: bold;
+        }
+        .btn-print {
+            margin-top: 20px;
+            display: block;
+            width: 100%;
+            text-align: center;
+        }
+        .form-container {
+            margin-top: 40px;
+        }
+        .parts-container {
+            margin-top: 20px;
+        }
+        .warranty-container {
+            margin-top: 20px;
+        }
+        /* الطباعة - إخفاء الصفحة الأولى */
+        @media print {
+            .form-container {
+                display: none;
+            }
+            .invoice-container {
+                page-break-before: always;
+            }
+            .btn-print {
+                display: none;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<!-- نموذج إدخال بيانات السيارة -->
+<div class="container form-container">
+    <h3>إضافة بيانات السيارة</h3>
+    <div class="card">
+        <div class="card-body">
+            <label>اسم صاحب السيارة</label>
+            <input type="text" id="owner" class="form-control" placeholder="أدخل اسم صاحب السيارة">
+            <label>رقم اللوحة</label>
+            <input type="text" id="plate" class="form-control" placeholder="أدخل رقم اللوحة">
+            <label>نوع السيارة</label>
+            <input type="text" id="carType" class="form-control" placeholder="أدخل نوع السيارة">
+            <label>الكيلومترات</label>
+            <input type="number" id="km" class="form-control" placeholder="أدخل الكيلومترات">
+            <label>أدخل تفاصيل الصيانة</label>
+            <input type="text" id="maintenanceType" class="form-control" placeholder="أدخل تفاصيل الصيانة">
+            
+            <!-- إضافة قطع غيار -->
+            <div class="parts-container">
+                <label>إضافة قطع غيار</label>
+                <button onclick="addPartsField()" class="btn btn-secondary w-100">إضافة قطعة غيار</button>
+                <div id="partsFields"></div>
+            </div>
+
+            <!-- إضافة خانة الضمان -->
+            <div class="warranty-container">
+                <label>الضمان (من تاريخ إلى تاريخ)</label>
+                <input type="date" id="warrantyFrom" class="form-control">
+                <input type="date" id="warrantyTo" class="form-control mt-2">
+            </div>
+            
+            <button onclick="generateInvoice()" class="btn btn-primary w-100 mt-3">حفظ البيانات وإنشاء الفاتورة</button>
+        </div>
+    </div>
+</div>
+
+<!-- فاتورة الصيانة -->
+<div class="invoice-container" id="invoiceSection" style="display: none;">
+    <div class="invoice-header">
+        <h2>مشاريع الإتقان الهندسي المتحدة</h2>
+        <p>إصلاح المركبات وبيع قطع الغيار المستعملة</p>
+        <p>Liwa Sanaya, Sultanate of Oman</p>
+        <p>رقم الهاتف: 97778155</p>
+        <p>رقم الفاتورة: <span id="invoiceNumber">0251</span></p>
+        <p>التاريخ: <span id="invoiceDate"></span></p>
+    </div>
+
+    <div class="invoice-details">
+        <table>
+            <thead>
+                <tr>
+                    <th>التفاصيل</th>
+                    <th>الكمية</th>
+                    <th>المبلغ (ر.ع.)</th>
+                </tr>
+            </thead>
+            <tbody id="invoiceItems">
+                <!-- سيتم إدخال تفاصيل الفاتورة هنا بناءً على البيانات المدخلة -->
+            </tbody>
+        </table>
+    </div>
+
+    <!-- إضافة ضمان إلى الفاتورة -->
+    <div class="warranty-footer">
+        <p>الضمان: من <span id="warrantyFromText"></span> إلى <span id="warrantyToText"></span></p>
+    </div>
+
+    <div class="invoice-footer">
+        <p>توقيع العميل:</p>
+        <p>.............................</p>
+    </div>
+
+    <!-- زر الطباعة سيظهر فقط في الصفحة التي تحتوي على الفاتورة -->
+    <div class="btn-print">
+        <button class="btn btn-primary" onclick="window.print();">طباعة الفاتورة</button>
+    </div>
+</div>
+
+<script>
+    // تحديث تاريخ الفاتورة إلى التاريخ الحالي
+    const invoiceDate = new Date().toLocaleDateString('ar-SA');
+    document.getElementById('invoiceDate').innerText = invoiceDate;
+
+    // توليد رقم الفاتورة عشوائي
+    document.getElementById('invoiceNumber').innerText = Math.floor(Math.random() * 10000);
+
+    // دالة لإضافة حقل قطع غيار
+    function addPartsField() {
+        const partsFieldsContainer = document.getElementById('partsFields');
+        const partsField = document.createElement('div');
+        partsField.className = 'mb-3';
+        partsField.innerHTML = `
+            <label>اسم القطعة</label>
+            <input type="text" class="form-control part-name" placeholder="أدخل اسم القطعة">
+            <label>المبلغ</label>
+            <input type="number" class="form-control part-price" placeholder="أدخل المبلغ">
+            <label>نوع القطعة</label>
+            <select class="form-control part-type">
+                <option value="استبدال">استبدال</option>
+                <option value="تصليح">تصليح</option>
+            </select>
+            <button onclick="removePartField(this)" class="btn btn-danger btn-sm mt-2">حذف</button>
+        `;
+        partsFieldsContainer.appendChild(partsField);
+    }
+
+    // دالة لحذف حقل قطع الغيار
+    function removePartField(button) {
+        button.parentElement.remove();
+    }
+
+    // دالة لتوليد الفاتورة بناءً على بيانات السيارة المدخلة
+    function generateInvoice() {
+        const owner = document.getElementById('owner').value;
+        const plate = document.getElementById('plate').value;
+        const carType = document.getElementById('carType').value;
+        const km = document.getElementById('km').value;
+        const maintenanceType = document.getElementById('maintenanceType').value;
+        const warrantyFrom = document.getElementById('warrantyFrom').value;
+        const warrantyTo = document.getElementById('warrantyTo').value;
+
+        if (!owner || !plate || !carType || !km || !maintenanceType) {
+            alert("الرجاء ملء جميع الحقول!");
+            return;
+        }
+
+        // إضافة تفاصيل الفاتورة بناءً على نوع الصيانة
+        let itemDescription = maintenanceType;
+        let itemPrice = 0;
+
+        if (maintenanceType === 'تغيير زيت') {
+            itemPrice = 10.000;
+        } else if (maintenanceType === 'فحص المحرك') {
+            itemDescription = 'فحص المحرك';
+            itemPrice = 15.000;
+        } else if (maintenanceType === 'صيانة جيربوكس') {
+            itemDescription = 'صيانة جيربوكس';
+            itemPrice = 25.000;
+        }
+
+        // حساب المجموع
+        const totalBeforeTax = itemPrice;
+
+        // إضافة قطع الغيار إلى الفاتورة
+        const parts = document.querySelectorAll('.part-name');
+        const partsPrices = document.querySelectorAll('.part-price');
+        const partTypes = document.querySelectorAll('.part-type');
+        let partsTotal = 0;
+        let partsItems = '';
+
+        for (let i = 0; i < parts.length; i++) {
+            const partName = parts[i].value;
+            const partPrice = parseFloat(partsPrices[i].value);
+            const partType = partTypes[i].value;
+            if (partName && partPrice) {
+                partsTotal += partPrice;
+                partsItems += `<tr><td>${partName} (${partType})</td><td>1</td><td>${partPrice.toFixed(3)}</td></tr>`;
+            }
+        }
+
+        const totalAfterTax = totalBeforeTax + partsTotal;
+
+        // تحديث الفاتورة
+        const invoiceItems = document.getElementById('invoiceItems');
+        invoiceItems.innerHTML = `
+            <tr>
+                <td>${itemDescription}</td>
+                <td>1</td>
+                <td>${itemPrice.toFixed(3)}</td>
+                <td></td>
+            </tr>
+            ${partsItems}
+            <tr class="total-row">
+                <td colspan="2">المجموع الفرعي</td>
+                <td>${totalBeforeTax.toFixed(3)}</td>
+                <td></td>
+            </tr>
+            <tr class="total-row">
+                <td colspan="2">المجموع النهائي</td>
+                <td>${totalAfterTax.toFixed(3)}</td>
+                <td></td>
+            </tr>
+        `;
+
+        // إضافة الضمان إلى الفاتورة
+        document.getElementById('warrantyFromText').innerText = warrantyFrom;
+        document.getElementById('warrantyToText').innerText = warrantyTo;
+
+        // إظهار الفاتورة
+        document.getElementById('invoiceSection').style.display = 'block';
+    }
+</script>
+
+</body>
+</html>
